@@ -106,4 +106,4 @@ Serve over HTTPS (any static host does this; `localhost` also works for testing)
 - **Android / Chrome:** menu ⋮ → **Install app** (or **Add to Home screen**).
 - **iOS / Safari:** Share → **Add to Home Screen**.
 - **Updates:** installed copies check for a new version on launch and whenever the app returns to the foreground. When `sw.js` changes, bump `CACHE` in it (currently `loan-tracker-v3`).
-- Icons live in `icons/` (192, 512, maskable 512, Apple touch 180, favicon 32).
+- Icons live next to `index.html` (192, 512, maskable 512, Apple touch 180, favicon 32).
