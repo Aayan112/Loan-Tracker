@@ -100,3 +100,10 @@ curl "https://YOUR-REF.supabase.co/rest/v1/loans?select=*" \
 - **The Supabase library** loads from jsDelivr (pinned to 2.45.4) and is cached by the service worker. To self-host it, download that file to `vendor/supabase.js`, change the `<script src>` in `index.html`, and update `SUPABASE_LIB` in `sw.js`.
 - **Name-based merge** during migration is intentional but heuristic: if your old device holds a *stale* copy of a loan whose installments were edited in the cloud afterwards, the old amounts are added as extra rows (nothing is deleted; remove extras in the app).
 - **Realtime delete events** are broadcast by Supabase without row-level filtering and contain only a random UUID; the app ignores ids it does not know.
+
+## Installing as an app (PWA)
+Serve over HTTPS (any static host does this; `localhost` also works for testing).
+- **Android / Chrome:** menu ⋮ → **Install app** (or **Add to Home screen**).
+- **iOS / Safari:** Share → **Add to Home Screen**.
+- **Updates:** installed copies check for a new version on launch and whenever the app returns to the foreground. When `sw.js` changes, bump `CACHE` in it (currently `loan-tracker-v3`).
+- Icons live in `icons/` (192, 512, maskable 512, Apple touch 180, favicon 32).

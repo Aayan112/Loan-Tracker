@@ -1500,7 +1500,23 @@
 <script>
 if("serviceWorker" in navigator){
   window.addEventListener("load",function(){
-    navigator.serviceWorker.register("sw.js").catch(function(){});
+    var hadController=!!navigator.serviceWorker.controller, updated=false;
+    navigator.serviceWorker.register("sw.js").then(function(reg){
+      var check=function(){ try{ reg.update(); }catch(e){} };
+      document.addEventListener("visibilitychange",function(){
+        if(!document.hidden){
+          if(updated){ location.reload(); return; }   // new version took over while app was in background
+          check();
+        }
+      });
+      setInterval(check,60*60*1000);
+    }).catch(function(){});
+    // A new service worker took control: reload on the next return to the app (never mid-edit).
+    navigator.serviceWorker.addEventListener("controllerchange",function(){
+      if(!hadController){ hadController=true; return; }
+      updated=true;
+      if(document.hidden) location.reload();
+    });
   });
 }
 </script>
