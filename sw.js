@@ -5,21 +5,15 @@ const ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./icon-maskable-512.png",
-  "./apple-touch-icon.png",
-  "./favicon-32.png"
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/apple-touch-icon.png",
+  "./icons/favicon-32.png"
 ];
 
-// Cache each asset on its own so one failure can never block installation.
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then((c) => Promise.all([
-      ...ASSETS.map((u) => c.add(new Request(u, { cache: "reload" })).catch(() => {})),
-      c.add(new Request(SUPABASE_LIB, { mode: "cors", credentials: "omit" })).catch(() => {})
-    ])).then(() => self.skipWaiting())
-  );
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -30,49 +24,49 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-self.addEventListener("message", (e) => {
-  if (e.data === "SKIP_WAITING") self.skipWaiting();
-});
-
+// Network-first for pages (so updates show up), cache fallback when offline.
+// Cache-first for everything else.
 self.addEventListener("fetch", (e) => {
   const req = e.request;
-  if (req.method !== "GET") return;
 
-  // Pinned Supabase library: cache-first.
-  if (req.url === SUPABASE_LIB) {
+  if (req.method === "GET" && req.url === SUPABASE_LIB) {
     e.respondWith(
-      caches.match(SUPABASE_LIB).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(SUPABASE_LIB, copy)); }
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;
       }))
     );
     return;
   }
+  if (req.method === "GET" && /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(req.url)) {
+    e.respondWith(
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+        if (res.ok || res.type === "opaque") { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+        return res;
+      }).catch(() => hit))
+    );
+    return;
+  }
+  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
 
-  // Everything else cross-origin (Supabase API, realtime, auth) goes straight to the network.
-  if (new URL(req.url).origin !== location.origin) return;
-
-  // Pages: network-first so updates show up, cached shell when offline.
   if (req.mode === "navigate") {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put("./index.html", copy)); }
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put("./index.html", copy));
           return res;
         })
-        .catch(() => caches.match("./index.html").then((hit) => hit || caches.match("./")))
+        .catch(() => caches.match("./index.html"))
     );
     return;
   }
 
-  // Same-origin assets (manifest, icons, ...): stale-while-revalidate.
   e.respondWith(
-    caches.match(req).then((hit) => {
-      const net = fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(req, copy));
+      return res;
+    }))
   );
 });
